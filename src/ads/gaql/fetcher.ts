@@ -23,6 +23,7 @@
 
 import {normalizeCid} from '../../shared/utils/cid';
 import {
+  buildBiddingStrategyMetrics30DaysQuery,
   buildBudgetDetailsQuery,
   buildCampaignCostQuery,
   buildCampaignMetadataQuery,
@@ -68,6 +69,7 @@ export interface EnrichedCampaignData {
   campaign30DaysCpa: number | null;
   campaign30DaysSearchRankLostImpressionShare: number | null;
   campaign30DaysSearchBudgetLostImpressionShare: number | null;
+  campaign30DaysAvgTargetCpa: number | null;
 }
 
 /** Normalized budget metadata returned by `fetchAllBudgetDetails`. */
@@ -199,12 +201,14 @@ export interface GaqlSearchRow {
   campaign?: GaqlCampaignProto;
   campaignBudget?: GaqlCampaignBudgetProto;
   accessibleBiddingStrategy?: GaqlAccessibleBiddingStrategyProto;
+  biddingStrategy?: { resourceName?: string };
   metrics?: {
     costMicros?: number | string | null;
     conversionsValue?: number | string | null;
     conversions?: number | string | null;
     searchRankLostImpressionShare?: number | null;
     searchBudgetLostImpressionShare?: number | null;
+    averageTargetCpaMicros?: number | string | null;
   };
 }
 
@@ -218,6 +222,15 @@ export function fromMicros(micros: number | string | null | undefined): number |
   }
   const num = Number(micros);
   return Number.isFinite(num) ? num / 1_000_000 : null;
+}
+
+/**
+ * Converts positive Google Ads API `micros` to currency units, mapping missing, zero, or
+ * negative values to `null` so non-Target-CPA campaigns stay blank rather than `0.00`.
+ */
+export function fromPositiveMicros(micros: number | string | null | undefined): number | null {
+  const value = fromMicros(micros);
+  return value !== null && value > 0 ? value : null;
 }
 
 /**
@@ -342,6 +355,7 @@ export function fetchAllCampaignData(
         campaign30DaysCpa: null,
         campaign30DaysSearchRankLostImpressionShare: null,
         campaign30DaysSearchBudgetLostImpressionShare: null,
+        campaign30DaysAvgTargetCpa: null,
       });
     }
 
@@ -365,6 +379,45 @@ export function fetchAllCampaignData(
         row.metrics.searchRankLostImpressionShare ?? null;
       entry.campaign30DaysSearchBudgetLostImpressionShare =
         row.metrics.searchBudgetLostImpressionShare ?? null;
+      if (!entry.campaignIsPortfolioBiddingStrategy) {
+        entry.campaign30DaysAvgTargetCpa = fromPositiveMicros(row.metrics.averageTargetCpaMicros);
+      }
+    }
+
+    // 2b. Locally-owned portfolio 30d avg target CPA (`FROM campaign` leaves portfolio targets unset)
+    const localPortfolioMap = new Map<string, string>();
+    for (const name of enabledBatchNames) {
+      const entry = campaignMap.get(name);
+      if (
+        entry?.campaignIsPortfolioBiddingStrategy &&
+        entry.isLocallyOwnedPortfolio &&
+        entry.portfolioStrategyResourceName !== 'N/A'
+      ) {
+        localPortfolioMap.set(name, entry.portfolioStrategyResourceName);
+      }
+    }
+    const strategyNames = Array.from(new Set(localPortfolioMap.values()));
+    if (strategyNames.length > 0) {
+      const strategyAvgCpa = new Map<string, number | null>();
+      try {
+        for (const stratBatch of chunkArray(strategyNames)) {
+          for (const row of executeGaqlSearch(buildBiddingStrategyMetrics30DaysQuery(stratBatch))) {
+            const rn = row.biddingStrategy?.resourceName;
+            if (rn) {
+              strategyAvgCpa.set(rn, fromPositiveMicros(row.metrics?.averageTargetCpaMicros));
+            }
+          }
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        Logger.log(`Warning: portfolio avg target CPA query failed: ${msg}`);
+      }
+      for (const [campRn, stratRn] of localPortfolioMap.entries()) {
+        const entry = campaignMap.get(campRn);
+        if (entry && strategyAvgCpa.has(stratRn)) {
+          entry.campaign30DaysAvgTargetCpa = strategyAvgCpa.get(stratRn) ?? null;
+        }
+      }
     }
 
     // 3. Yesterday Cost

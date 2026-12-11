@@ -114,6 +114,7 @@ describe('Daily-Locked GOOGLEFINANCE FX Resolver & Monetary Conversion', () => {
     row.moveBudgetAmount = 250;
     row.moveBudgetSourceTargetCpa = 12;
     row.moveBudgetSourceTargetRoas = 3.5;
+    row.campaign30DaysAvgTargetCpa = 20;
 
     const converted = applyCurrencyConversionToRow(row, 'USD', { EUR: 1.1, USD: 1 });
 
@@ -124,6 +125,7 @@ describe('Daily-Locked GOOGLEFINANCE FX Resolver & Monetary Conversion', () => {
     expect(converted.campaign30DaysCost).toBe(100);
     expect(converted.campaign30DaysConversionsValue).toBe(400);
     expect(converted.campaign30DaysCpa).toBe(10);
+    expect(converted.campaign30DaysAvgTargetCpa).toBe(20);
     expect(converted.recommendationCurrentBudgetAmount).toBe(50);
     expect(converted.recommendationNewBudgetAmount).toBe(80);
     expect(converted.recommendationBaseConversionsValue).toBe(200);
@@ -139,6 +141,21 @@ describe('Daily-Locked GOOGLEFINANCE FX Resolver & Monetary Conversion', () => {
     expect(converted.recommendationPotentialConversionsValueGlobal).toBeCloseTo(330);
     expect(converted.weeklyCostIncreaseGlobal).toBeCloseTo(231);
     expect(converted.moveBudgetAmountGlobal).toBe(275);
+    expect(converted.campaign30DaysAvgTargetCpaGlobal).toBe(22);
+
+    // Verify 2-decimal rounding and stale-row FX idempotency for campaign30DaysAvgTargetCpaGlobal
+    const gbpRow = createEmptyReportRow();
+    gbpRow.currencyCode = 'GBP';
+    gbpRow.campaign30DaysAvgTargetCpa = 18.73;
+    const gbpConverted = applyCurrencyConversionToRow(gbpRow, 'EUR', { GBP: 1.20038 });
+    expect(gbpConverted.campaign30DaysAvgTargetCpa).toBe(18.73);
+    expect(gbpConverted.campaign30DaysAvgTargetCpaGlobal).toBe(22.48);
+    // Re-running on an already-converted stale row reads from native Col 83 and never double-multiplies
+    const gbpRepublished = applyCurrencyConversionToRow(gbpConverted, 'EUR', { GBP: 1.20038 });
+    expect(gbpRepublished.campaign30DaysAvgTargetCpaGlobal).toBe(22.48);
+
+    // Null native campaign30DaysAvgTargetCpa keeps Global null
+    expect(applyCurrencyConversionToRow(createEmptyReportRow(), 'EUR', { USD: 0.9 }).campaign30DaysAvgTargetCpaGlobal).toBeNull();
 
     // Verify 2-decimal rounding prevents 1-cent multi-MCC sum drift (e.g. 3150 * 0.83997)
     const precisionRow = createEmptyReportRow();
@@ -216,12 +233,14 @@ describe('Daily-Locked GOOGLEFINANCE FX Resolver & Monetary Conversion', () => {
     jpyRow.recommendationPotentialConversionsValue = 750_000;
     jpyRow.weeklyCostIncrease = 350_000;
     jpyRow.moveBudgetAmount = 25_000;
+    jpyRow.campaign30DaysAvgTargetCpa = 2_500;
 
     const convertedJpy = applyCurrencyConversionToRow(jpyRow, 'USD', rates);
     expect(convertedJpy.currencyCode).toBe('JPY');
     expect(convertedJpy.currencyCodeGlobal).toBe('USD');
     // Native JPY columns stay intact
     expect(convertedJpy.recommendationCurrentBudgetAmount).toBe(100_000);
+    expect(convertedJpy.campaign30DaysAvgTargetCpa).toBe(2_500);
     // *Global columns become null instead of falsely treating 150,000 JPY as 150,000 USD!
     expect(convertedJpy.recommendationCurrentBudgetAmountGlobal).toBeNull();
     expect(convertedJpy.recommendationNewBudgetAmountGlobal).toBeNull();
@@ -229,6 +248,7 @@ describe('Daily-Locked GOOGLEFINANCE FX Resolver & Monetary Conversion', () => {
     expect(convertedJpy.recommendationPotentialConversionsValueGlobal).toBeNull();
     expect(convertedJpy.weeklyCostIncreaseGlobal).toBeNull();
     expect(convertedJpy.moveBudgetAmountGlobal).toBeNull();
+    expect(convertedJpy.campaign30DaysAvgTargetCpaGlobal).toBeNull();
     expect(convertedJpy.moveBudgetAmount).toBe(25_000);
   });
 });

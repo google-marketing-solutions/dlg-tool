@@ -224,6 +224,7 @@ function syncGlobalColumnsWithRate(
     ),
     weeklyCostIncreaseGlobal: multiplyNullable(row.weeklyCostIncrease, rate),
     moveBudgetAmountGlobal: multiplyNullable(row.moveBudgetAmount, rate),
+    campaign30DaysAvgTargetCpaGlobal: multiplyNullable(row.campaign30DaysAvgTargetCpa, rate),
   };
 }
 

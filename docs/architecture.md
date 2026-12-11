@@ -130,7 +130,7 @@ The run is coordinated by `runAdsScriptOrchestrator` in `src/ads/orchestrator.ts
 **For each account** (`src/ads/gaql/` and `src/ads/processors/recommendations.ts`):
 
 1. Query the six supported recommendation types. If there are none, the account is done.
-2. Query only the campaigns and budgets those recommendations refer to: campaign settings (enabled campaigns only), 30-day performance, yesterday's cost, 7-day cost, and, for `MOVE_UNUSED_BUDGET`, the source budget and its campaigns. Resource names are sent in batches of 500.
+2. Query only the campaigns and budgets those recommendations refer to: campaign settings (enabled campaigns only), 30-day performance, an optional batched `bidding_strategy` query for locally-owned portfolio 30-day average target CPA, yesterday's cost, 7-day cost, and, for `MOVE_UNUSED_BUDGET`, the source budget and its campaigns. Resource names are sent in batches of 500.
 3. Apply the **Exclude Shopping & Feed PMax** setting: Shopping campaigns are excluded in the query, and Performance Max campaigns with a Merchant Center ID are dropped afterwards. A recommendation is dropped if any of its campaigns, or any source campaign of a `MOVE_UNUSED_BUDGET` recommendation, is excluded.
 4. Build normalized rows: one per account, budget, campaign, and recommendation–campaign pair. Each campaign and budget is stored once, however many recommendations refer to it.
 
@@ -157,7 +157,7 @@ The run is coordinated by `runAdsScriptOrchestrator` in `src/ads/orchestrator.ts
      3. **Rank** recommendations per campaign, portfolio, or shared budget (`ranking.ts`).
    * **Accounts given up today:** keep their previous `Data` rows, with a warning in `mccSyncStatus`.
    * **MCCs not finished today:** keep their previous `Data` rows, marked `WARNING: Stale snapshot from <date>`. If `Data` has no rows for the MCC and today's run hasn't started, the previous completed run's staging data is used instead.
-5. **Convert currencies** once for all rows (`fx-rates.ts`). Rates come from today's cache, then a live `GOOGLEFINANCE` formula in `_RunState!G1`, then the last good rate. If none is available, the converted columns are left empty rather than guessing a rate of 1. Only the six `*Global` columns are converted.
+5. **Convert currencies** once for all rows (`fx-rates.ts`). Rates come from today's cache, then a live `GOOGLEFINANCE` formula in `_RunState!G1`, then the last good rate. If none is available, the converted columns are left empty rather than guessing a rate of 1. Only the seven `*Global` columns are converted.
 6. **Write `Data`** (`sheets/data-writer.ts`): the header, the schema dummy row, and the rows, in 1,000-row chunks, with number formats applied before values. The grid is trimmed to fit.
 7. **Record** the signature and status in `_RunState`, and update the `Config` status message, including warnings for stale MCCs, failed accounts, accounts under more than one MCC, and outdated Google Ads script copies.
 

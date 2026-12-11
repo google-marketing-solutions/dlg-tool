@@ -75,6 +75,8 @@ function makeCampaign(overrides: Partial<EnrichedCampaignData> = {}): EnrichedCa
       overrides.campaign30DaysSearchRankLostImpressionShare ?? 0.1,
     campaign30DaysSearchBudgetLostImpressionShare:
       overrides.campaign30DaysSearchBudgetLostImpressionShare ?? 0.2,
+    campaign30DaysAvgTargetCpa:
+      overrides.campaign30DaysAvgTargetCpa === undefined ? 19.5 : overrides.campaign30DaysAvgTargetCpa,
   };
 }
 
@@ -1114,5 +1116,83 @@ describe('Google Ads UI deep links (recommendationsDetailsUrl & campaignUrl)', (
     const [row] = consolidateRowsByScope(rows);
 
     expect(row.campaignUrl).toBe('https://ads.google.com/aw/bidreport/portfolio?strategyId=777&ocid=9998887777');
+  });
+
+  it('preserves campaign30DaysAvgTargetCpa on PORTFOLIO rows and clears both native and Global on SHARED_BUDGET rows', () => {
+    const campPortfolio = makeCampaign({
+      campaignResourceName: 'customers/100/campaigns/301',
+      campaignId: '301',
+      campaignIsPortfolioBiddingStrategy: true,
+      campaignPortfolioBiddingStrategyName: 'Local tCPA Portfolio',
+      portfolioStrategyResourceName: 'customers/100/biddingStrategies/p301',
+      portfolioOwnerId: '100',
+      isLocallyOwnedPortfolio: true,
+      campaign30DaysAvgTargetCpa: 21.75,
+    });
+    const campShared1 = makeCampaign({
+      campaignResourceName: 'customers/100/campaigns/302',
+      campaignId: '302',
+      campaignBudgetResourceName: 'customers/100/campaignBudgets/sb300',
+      campaignBudgetName: 'Shared Search Budget',
+      campaignBudgetIsShared: true,
+      campaign30DaysAvgTargetCpa: 18.0,
+    });
+    const campShared2 = makeCampaign({
+      campaignResourceName: 'customers/100/campaigns/303',
+      campaignId: '303',
+      campaignBudgetResourceName: 'customers/100/campaignBudgets/sb300',
+      campaignBudgetName: 'Shared Search Budget',
+      campaignBudgetIsShared: true,
+      campaign30DaysAvgTargetCpa: 29.0,
+    });
+
+    const rawRows = buildAccountRecommendationRows({
+      mccId: '111-222-3333',
+      mccName: 'Test MCC',
+      accountId: '100-000-0001',
+      accountName: 'Acme Search',
+      currencyCode: 'GBP',
+      timestamp: '2026-10-14 00:00:00',
+      excludeShoppingAndPmax: false,
+      recommendationDetailsMap: new Map<string, GaqlRecommendationRow>([
+        [
+          'customers/100/recommendations/pRec',
+          {
+            resourceName: 'customers/100/recommendations/pRec',
+            type: 'RAISE_TARGET_CPA',
+            campaigns: [campPortfolio.campaignResourceName],
+            raiseTargetCpaRecommendation: {targetAdjustment: {recommendedTargetMultiplier: 1.1}},
+          },
+        ],
+        [
+          'customers/100/recommendations/sRec',
+          {
+            resourceName: 'customers/100/recommendations/sRec',
+            type: 'CAMPAIGN_BUDGET',
+            campaigns: [campShared1.campaignResourceName, campShared2.campaignResourceName],
+            campaignBudgetRecommendation: {
+              currentBudgetAmountMicros: 100_000_000,
+              recommendedBudgetAmountMicros: 140_000_000,
+            },
+          },
+        ],
+      ]),
+      campaignDataMap: new Map([
+        [campPortfolio.campaignResourceName, campPortfolio],
+        [campShared1.campaignResourceName, campShared1],
+        [campShared2.campaignResourceName, campShared2],
+      ]),
+      budgetDataMap: new Map(),
+      budgetToCampaignsMap: new Map(),
+    });
+
+    const consolidated = consolidateRowsByScope(rawRows);
+    const portfolioRow = consolidated.find((r) => r.recommendationScope === 'PORTFOLIO')!;
+    const sharedRow = consolidated.find((r) => r.recommendationScope === 'SHARED_BUDGET')!;
+
+    expect(portfolioRow.campaign30DaysAvgTargetCpa).toBe(21.75);
+    expect(portfolioRow.campaign30DaysAvgTargetCpaGlobal).toBe(21.75);
+    expect(sharedRow.campaign30DaysAvgTargetCpa).toBeNull();
+    expect(sharedRow.campaign30DaysAvgTargetCpaGlobal).toBeNull();
   });
 });

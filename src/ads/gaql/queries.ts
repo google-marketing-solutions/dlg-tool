@@ -147,9 +147,29 @@ export function buildCampaignMetrics30DaysQuery(campaignResourceNames: readonly 
       metrics.conversions_value,
       metrics.conversions,
       metrics.search_rank_lost_impression_share,
-      metrics.search_budget_lost_impression_share
+      metrics.search_budget_lost_impression_share,
+      metrics.average_target_cpa_micros
     FROM campaign
     WHERE campaign.resource_name IN (${formatInClause(campaignResourceNames, 'buildCampaignMetrics30DaysQuery')})
+      AND segments.date DURING LAST_30_DAYS
+  `.trim();
+}
+
+/**
+ * GAQL Query 3b: 30-day average target CPA for locally-owned portfolio bidding strategies.
+ * `FROM campaign` leaves `metrics.average_target_cpa_micros` unset for portfolio strategies, so
+ * child-owned portfolios are queried against `FROM bidding_strategy`. Manager-owned cross-account
+ * portfolios cannot be queried from a child account (Google Ads API rejects manager metrics).
+ */
+export function buildBiddingStrategyMetrics30DaysQuery(
+  strategyResourceNames: readonly string[]
+): string {
+  return `
+    SELECT
+      bidding_strategy.resource_name,
+      metrics.average_target_cpa_micros
+    FROM bidding_strategy
+    WHERE bidding_strategy.resource_name IN (${formatInClause(strategyResourceNames, 'buildBiddingStrategyMetrics30DaysQuery')})
       AND segments.date DURING LAST_30_DAYS
   `.trim();
 }

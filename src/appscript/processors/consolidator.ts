@@ -178,6 +178,19 @@ function mergeGroupRows(
     (m) => m.campaign30DaysSearchBudgetLostImpressionShare
   );
 
+  if (scope === 'PORTFOLIO') {
+    const firstValid = members.find(
+      (m) =>
+        typeof m.campaign30DaysAvgTargetCpa === 'number' &&
+        Number.isFinite(m.campaign30DaysAvgTargetCpa) &&
+        m.campaign30DaysAvgTargetCpa > 0
+    );
+    base.campaign30DaysAvgTargetCpa = firstValid?.campaign30DaysAvgTargetCpa ?? null;
+  } else {
+    // SHARED_BUDGET members may use different bidding strategies or targets; keep blank.
+    base.campaign30DaysAvgTargetCpa = null;
+  }
+
   populateDerivedRowMetrics(base);
   return base;
 }

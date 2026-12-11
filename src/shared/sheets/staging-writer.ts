@@ -119,6 +119,7 @@ const STAGED_CAMPAIGN_SCHEMA: Record<keyof StagedCampaign, FieldType> = {
   campaign30DaysConversions: 'NUMBER',
   campaign30DaysSearchRankLostImpressionShare: 'NUMBER',
   campaign30DaysSearchBudgetLostImpressionShare: 'NUMBER',
+  campaign30DaysAvgTargetCpa: 'NUMBER',
 };
 
 const STAGED_REC_SCHEMA: Record<keyof StagedRecommendation, FieldType> = {

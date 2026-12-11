@@ -84,6 +84,7 @@ function campaign(): StagedCampaign {
     campaign30DaysConversions: 30,
     campaign30DaysSearchRankLostImpressionShare: 0.15,
     campaign30DaysSearchBudgetLostImpressionShare: null,
+    campaign30DaysAvgTargetCpa: 12.25,
   };
 }
 
@@ -174,5 +175,18 @@ describe('Staging writer: append fast path and column formats', () => {
       ['0010', true],
       ['0010', true],
     ]);
+  });
+
+  it('reads legacy staging tabs without campaign30DaysAvgTargetCpa column by defaulting to null', () => {
+    const {ss} = setup();
+    appendStagingBatch(ss, batch([], [campaign()]), MCC);
+    const sheet = ss.getSheetByName(`_Stage_Campaigns_${MCC}`) as MockSheet;
+    const lastCol = sheet.getLastColumn();
+    expect(sheet.getRange(1, lastCol).getValue()).toBe('campaign30DaysAvgTargetCpa');
+    sheet.deleteColumns(lastCol, 1);
+
+    const staged = readStagingBatchForMcc(ss, MCC).campaigns;
+    expect(staged.length).toBe(1);
+    expect(staged[0].campaign30DaysAvgTargetCpa).toBeNull();
   });
 });

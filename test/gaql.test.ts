@@ -14,17 +14,19 @@
  * limitations under the License.
  */
 
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {
   fetchAllBudgetDetails,
   fetchAllCampaignData,
   fetchAllRecommendationDetails,
   fetchCampaignsByBudgets,
+  fromPositiveMicros,
   isCampaignExcludedByEcRemedy,
 } from '../src/ads/gaql/fetcher';
 import {
   GAQL_IN_CLAUSE_BATCH_SIZE,
   SUPPORTED_RECOMMENDATION_TYPES,
+  buildBiddingStrategyMetrics30DaysQuery,
   buildBudgetDetailsQuery,
   buildCampaignCostQuery,
   buildCampaignMetadataQuery,
@@ -289,6 +291,7 @@ describe('GAQL query builders', () => {
     const builders: Array<[string, () => string]> = [
       ['buildCampaignMetadataQuery', () => buildCampaignMetadataQuery([])],
       ['buildCampaignMetrics30DaysQuery', () => buildCampaignMetrics30DaysQuery([])],
+      ['buildBiddingStrategyMetrics30DaysQuery', () => buildBiddingStrategyMetrics30DaysQuery([])],
       ['buildCampaignCostQuery', () => buildCampaignCostQuery([], 'DURING YESTERDAY')],
       ['buildBudgetDetailsQuery', () => buildBudgetDetailsQuery([])],
       ['buildCampaignsByBudgetsQuery', () => buildCampaignsByBudgetsQuery([])],
@@ -363,5 +366,149 @@ describe('GAQL query builders', () => {
       ['Portfolio tCPA Donor', 22, null],
       ['Portfolio tROAS Donor', null, 5.5],
     ]);
+  });
+
+  it('normalizes positive micros with fromPositiveMicros', () => {
+    expect(fromPositiveMicros(15_500_000)).toBe(15.5);
+    expect(fromPositiveMicros('24250000')).toBe(24.25);
+    expect(fromPositiveMicros(0)).toBeNull();
+    expect(fromPositiveMicros(-1_000_000)).toBeNull();
+    expect(fromPositiveMicros(null)).toBeNull();
+    expect(fromPositiveMicros(undefined)).toBeNull();
+    expect(fromPositiveMicros('')).toBeNull();
+    expect(fromPositiveMicros('NaN')).toBeNull();
+  });
+
+  it('collects 30-day average target CPA for standard and locally-owned portfolio campaigns', () => {
+    const stdCamp = 'customers/123/campaigns/10';
+    const stdZeroCamp = 'customers/123/campaigns/11';
+    const localPortCamp = 'customers/123/campaigns/20';
+    const localZeroImpCamp = 'customers/123/campaigns/21';
+    const mgrPortCamp = 'customers/123/campaigns/30';
+    const localStrat = 'customers/123/biddingStrategies/700';
+    const mgrStrat = 'customers/999/biddingStrategies/800';
+
+    expect(buildCampaignMetrics30DaysQuery([stdCamp])).toContain('metrics.average_target_cpa_micros');
+    const stratQuery = buildBiddingStrategyMetrics30DaysQuery([localStrat]);
+    expect(stratQuery).toContain('FROM bidding_strategy');
+    expect(stratQuery).toContain('metrics.average_target_cpa_micros');
+
+    const executedQueries: string[] = [];
+    const adsApp = createMockAdsApp({
+      searchHandler: (query: string) => {
+        executedQueries.push(query);
+        if (query.includes('FROM bidding_strategy')) {
+          return [
+            {
+              biddingStrategy: {resourceName: localStrat},
+              metrics: {averageTargetCpaMicros: 23_750_000},
+            },
+          ];
+        }
+        if (query.includes('DURING LAST_30_DAYS')) {
+          // localZeroImpCamp is omitted to verify 0-impression portfolio assignment
+          return [
+            {
+              campaign: {resourceName: stdCamp},
+              metrics: {costMicros: 50_000_000, conversions: 2, conversionsValue: 100, averageTargetCpaMicros: 19_500_000},
+            },
+            {
+              campaign: {resourceName: stdZeroCamp},
+              metrics: {costMicros: 10_000_000, conversions: 0, conversionsValue: 0, averageTargetCpaMicros: 0},
+            },
+            {
+              campaign: {resourceName: localPortCamp},
+              // Google Ads leaves averageTargetCpaMicros unset on FROM campaign for portfolio strategies
+              metrics: {costMicros: 40_000_000, conversions: 2, conversionsValue: 80},
+            },
+            {
+              campaign: {resourceName: mgrPortCamp},
+              metrics: {costMicros: 30_000_000, conversions: 1, conversionsValue: 40, averageTargetCpaMicros: 99_000_000},
+            },
+          ];
+        }
+        if (query.includes('DURING YESTERDAY') || query.includes('DURING LAST_7_DAYS')) {
+          return [];
+        }
+        return [
+          {
+            customer: {id: '123'},
+            campaign: {resourceName: stdCamp, name: 'Std tCPA', advertisingChannelType: 'SEARCH', biddingStrategyType: 'TARGET_CPA'},
+            campaignBudget: {resourceName: 'customers/123/campaignBudgets/1', amountMicros: 10_000_000},
+          },
+          {
+            customer: {id: '123'},
+            campaign: {resourceName: stdZeroCamp, name: 'Std Non-tCPA', advertisingChannelType: 'SEARCH', biddingStrategyType: 'MAXIMIZE_CLICKS'},
+            campaignBudget: {resourceName: 'customers/123/campaignBudgets/1', amountMicros: 10_000_000},
+          },
+          {
+            customer: {id: '123'},
+            campaign: {resourceName: localPortCamp, name: 'Local Portfolio Active', advertisingChannelType: 'SEARCH', biddingStrategy: localStrat, biddingStrategyType: 'TARGET_CPA'},
+            accessibleBiddingStrategy: {name: 'Local tCPA Portfolio', ownerCustomerId: '123'},
+            campaignBudget: {resourceName: 'customers/123/campaignBudgets/2', amountMicros: 10_000_000},
+          },
+          {
+            customer: {id: '123'},
+            campaign: {resourceName: localZeroImpCamp, name: 'Local Portfolio 0 Imp', advertisingChannelType: 'SEARCH', biddingStrategy: localStrat, biddingStrategyType: 'TARGET_CPA'},
+            accessibleBiddingStrategy: {name: 'Local tCPA Portfolio', ownerCustomerId: '123'},
+            campaignBudget: {resourceName: 'customers/123/campaignBudgets/2', amountMicros: 10_000_000},
+          },
+          {
+            customer: {id: '123'},
+            campaign: {resourceName: mgrPortCamp, name: 'Manager Portfolio', advertisingChannelType: 'SEARCH', biddingStrategy: mgrStrat, biddingStrategyType: 'TARGET_CPA'},
+            accessibleBiddingStrategy: {name: 'Manager tCPA Portfolio', ownerCustomerId: '999'},
+            campaignBudget: {resourceName: 'customers/123/campaignBudgets/3', amountMicros: 10_000_000},
+          },
+        ];
+      },
+    });
+    installAppsScriptGlobals({adsApp});
+
+    const map = fetchAllCampaignData([stdCamp, stdZeroCamp, localPortCamp, localZeroImpCamp, mgrPortCamp]);
+    expect(map.get(stdCamp)?.campaign30DaysAvgTargetCpa).toBe(19.5);
+    expect(map.get(stdZeroCamp)?.campaign30DaysAvgTargetCpa).toBeNull();
+    expect(map.get(localPortCamp)?.campaign30DaysAvgTargetCpa).toBe(23.75);
+    expect(map.get(localZeroImpCamp)?.campaign30DaysAvgTargetCpa).toBe(23.75);
+    expect(map.get(mgrPortCamp)?.campaign30DaysAvgTargetCpa).toBeNull();
+
+    const stratQueries = executedQueries.filter((q) => q.includes('FROM bidding_strategy'));
+    expect(stratQueries.length).toBe(1);
+    expect(stratQueries[0]).toContain(localStrat);
+    expect(stratQueries[0]).not.toContain(mgrStrat);
+  });
+
+  it('logs a warning and keeps null when the locally-owned bidding_strategy query throws', () => {
+    const campRes = 'customers/123/campaigns/20';
+    const localStrat = 'customers/123/biddingStrategies/700';
+
+    const adsApp = createMockAdsApp({
+      searchHandler: (query: string) => {
+        if (query.includes('FROM bidding_strategy')) {
+          throw new Error('Transient GAQL error');
+        }
+        if (query.includes('DURING LAST_30_DAYS')) {
+          return [{campaign: {resourceName: campRes}, metrics: {costMicros: 10_000_000, conversions: 1, conversionsValue: 20}}];
+        }
+        if (query.includes('DURING YESTERDAY') || query.includes('DURING LAST_7_DAYS')) {
+          return [];
+        }
+        return [
+          {
+            customer: {id: '123'},
+            campaign: {resourceName: campRes, name: 'Local Portfolio', advertisingChannelType: 'SEARCH', biddingStrategy: localStrat},
+            accessibleBiddingStrategy: {name: 'Local Portfolio', ownerCustomerId: '123'},
+            campaignBudget: {resourceName: 'customers/123/campaignBudgets/1', amountMicros: 10_000_000},
+          },
+        ];
+      },
+    });
+    installAppsScriptGlobals({adsApp});
+    const logSpy = vi.spyOn(Logger, 'log');
+
+    const map = fetchAllCampaignData([campRes]);
+    expect(map.get(campRes)?.campaign30DaysAvgTargetCpa).toBeNull();
+    expect(logSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Warning: portfolio avg target CPA query failed: Transient GAQL error')
+    );
   });
 });

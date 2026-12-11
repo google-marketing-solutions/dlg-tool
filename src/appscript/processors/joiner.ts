@@ -15,7 +15,7 @@
  *
  * @fileoverview In-memory relational joiner (`joinStagingBatchToReportRows`) and derived metric calculator.
  * Joins the 4 normalized staging tables (`_Stage_Accounts`, `_Stage_Budgets`, `_Stage_Campaigns`, `_Stage_Recs`)
- * by composite key (`mccId::accountId::resourceName`) into 82-column `ReportRow` objects and computes
+ * by composite key (`mccId::accountId::resourceName`) into 84-column `ReportRow` objects and computes
  * derived ratios and deltas (`weeklyCostIncrease`, `newWeeklyConversions`, `dailyBudget30Days`, etc.).
  * Bundled only into `dist/sheet/Code.gs`.
  */
@@ -33,7 +33,7 @@ import {buildCampaignUrl, buildRecommendationsDetailsUrl} from './ads-ui-urls';
 
 /**
  * Joins normalized staging tables (`accounts`, `budgets`, `campaigns`, `recommendations`)
- * into full 82-column `ReportRow` objects and computes all ratios/deltas in memory.
+ * into full 84-column `ReportRow` objects and computes all ratios/deltas in memory.
  * Runs inside `dist/sheet/Code.gs` when publishing `_Stage_*` to `Data`.
  */
 export function joinStagingBatchToReportRows(batch: StagingBatch): ReportRow[] {
@@ -119,6 +119,7 @@ export function joinStagingBatchToReportRows(batch: StagingBatch): ReportRow[] {
       campaign.campaign30DaysSearchRankLostImpressionShare;
     row.campaign30DaysSearchBudgetLostImpressionShare =
       campaign.campaign30DaysSearchBudgetLostImpressionShare;
+    row.campaign30DaysAvgTargetCpa = campaign.campaign30DaysAvgTargetCpa;
 
     // Recommendation target & forecast impact metrics
     row.recommendationCurrentBudgetAmount = rec.recommendationCurrentBudgetAmount;
@@ -223,6 +224,7 @@ export function populateDerivedRowMetrics(row: ReportRow): void {
   row.weeklyCostIncreaseGlobal = row.weeklyCostIncrease;
   // Pre-FX default; applyCurrencyConversionToRow overwrites it with the converted value.
   row.moveBudgetAmountGlobal = row.moveBudgetAmount;
+  row.campaign30DaysAvgTargetCpaGlobal = row.campaign30DaysAvgTargetCpa;
   row.newWeeklyConversions = subtractNullable(
     row.recommendationPotentialConversions,
     row.recommendationBaseConversions

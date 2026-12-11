@@ -176,6 +176,7 @@ export function buildAccountStagingBatch(
             campaign.campaign30DaysSearchRankLostImpressionShare,
           campaign30DaysSearchBudgetLostImpressionShare:
             campaign.campaign30DaysSearchBudgetLostImpressionShare,
+          campaign30DaysAvgTargetCpa: campaign.campaign30DaysAvgTargetCpa,
         });
       }
 
