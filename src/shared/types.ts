@@ -15,7 +15,7 @@
  *
  * @fileoverview Core TypeScript type definitions and data contracts for DLG Dashboard v2.
  * Defines:
- * - `ReportRow` (the 82-column schema written to the `Data` tab for Data Studio),
+ * - `ReportRow` (the 84-column schema written to the `Data` tab for Data Studio),
  * - `StagedAccount`, `StagedBudget`, `StagedCampaign`, `StagedRecommendation` (the 4 normalized
  *   atomic staging tables written to per-MCC `_Stage_*` tabs),
  * - `MccIdentity` and `ChildAccountInput` (MCC and child account discovery payloads), and
@@ -63,7 +63,7 @@ export interface SchemaFieldSpec<T = string | number | boolean | null> {
 
 /**
  * Full in-memory representation of a recommendation row before and after consolidation,
- * including both the 82 published `Data` columns and transient internal join keys.
+ * including both the 84 published `Data` columns and transient internal join keys.
  */
 export interface ReportRow {
   recommendationNumber: number | null;
@@ -148,6 +148,8 @@ export interface ReportRow {
   moveBudgetSourceTargetCpa: number | null;
   moveBudgetSourceTargetRoas: number | null;
   moveBudgetAmountGlobal: number | null;
+  campaign30DaysAvgTargetCpa: number | null;
+  campaign30DaysAvgTargetCpaGlobal: number | null;
   /**
    * Non-schema internal identifiers carried in memory for deterministic shared-budget and
    * portfolio consolidation, URL construction, and ranking (excluded from the final `Data` tab).
@@ -162,7 +164,7 @@ export interface ReportRow {
 }
 
 /**
- * Union of the 82 column keys written to the `Data` tab (excluding internal-only join fields).
+ * Union of the 84 column keys written to the `Data` tab (excluding internal-only join fields).
  */
 export type ReportColumnKey = Exclude<
   keyof ReportRow,
@@ -233,6 +235,7 @@ export interface StagedCampaign {
   campaign30DaysConversions: number | null;
   campaign30DaysSearchRankLostImpressionShare: number | null;
   campaign30DaysSearchBudgetLostImpressionShare: number | null;
+  campaign30DaysAvgTargetCpa: number | null;
 }
 
 /**

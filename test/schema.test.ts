@@ -24,9 +24,9 @@ import {
 import {formatCidHyphenated, normalizeCid} from '../src/shared/utils/cid';
 
 describe('V2 Schema Definition, Types & CID Normalization', () => {
-  it('defines deterministic 82-column schema matching the Master Template Sheet Data tab', () => {
+  it('defines deterministic 84-column schema matching the Master Template Sheet Data tab', () => {
     expect(SCHEMA_COLUMN_NAMES).toEqual(Object.keys(REPORT_SCHEMA_TEMPLATE));
-    expect(SCHEMA_COLUMN_NAMES.length).toBe(82);
+    expect(SCHEMA_COLUMN_NAMES.length).toBe(84);
 
     // Core V2 additions
     expect(SCHEMA_COLUMN_NAMES).toContain('recommendationNumber');
@@ -40,7 +40,11 @@ describe('V2 Schema Definition, Types & CID Normalization', () => {
     expect(SCHEMA_COLUMN_NAMES).toContain('moveBudgetAmount');
     expect(SCHEMA_COLUMN_NAMES).toContain('moveBudgetAmountGlobal');
     // Appended at the end (APPEND-ONLY rule: Data Studio binds Sheets fields by position)
-    expect(SCHEMA_COLUMN_NAMES[SCHEMA_COLUMN_NAMES.length - 1]).toBe('moveBudgetAmountGlobal');
+    expect(SCHEMA_COLUMN_NAMES[81]).toBe('moveBudgetAmountGlobal');
+    expect(SCHEMA_COLUMN_NAMES[82]).toBe('campaign30DaysAvgTargetCpa');
+    expect(SCHEMA_COLUMN_NAMES[SCHEMA_COLUMN_NAMES.length - 1]).toBe(
+      'campaign30DaysAvgTargetCpaGlobal'
+    );
     expect(SCHEMA_COLUMN_NAMES).toContain('moveBudgetSourceTargetCpa');
     expect(SCHEMA_COLUMN_NAMES).toContain('moveBudgetSourceTargetRoas');
   });
@@ -143,6 +147,8 @@ describe('V2 Schema Definition, Types & CID Normalization', () => {
       'moveBudgetAmount',
       'moveBudgetSourceBudgetAmount',
       'moveBudgetAmountGlobal',
+      'campaign30DaysAvgTargetCpa',
+      'campaign30DaysAvgTargetCpaGlobal',
     ] as const) {
       expect(REPORT_SCHEMA_TEMPLATE[key].defaultValue).toBeNull();
     }
@@ -151,6 +157,12 @@ describe('V2 Schema Definition, Types & CID Normalization', () => {
     expect(typeof REPORT_SCHEMA_TEMPLATE.moveBudgetSourceBudgetAmount.dummyValueForFormatting).toBe(
       'number'
     );
+    expect(typeof REPORT_SCHEMA_TEMPLATE.campaign30DaysAvgTargetCpa.dummyValueForFormatting).toBe(
+      'number'
+    );
+    expect(
+      typeof REPORT_SCHEMA_TEMPLATE.campaign30DaysAvgTargetCpaGlobal.dummyValueForFormatting
+    ).toBe('number');
   });
 
   it('normalizes string and numeric CIDs to 10-digit strings and formats with hyphens', () => {
@@ -183,12 +195,16 @@ describe('V2 Schema Definition, Types & CID Normalization', () => {
     expect(formatCidHyphenated('123-456-7890')).toBe('123-456-7890');
   });
 
-  it('creates empty and dummy schema rows with all 82 schema keys populated', () => {
+  it('creates empty and dummy schema rows with all 84 schema keys populated', () => {
     const emptyRow = createEmptyReportRow();
     const dummyRow = createDummyFormattingRow();
 
     expect(Object.keys(emptyRow)).toEqual(SCHEMA_COLUMN_NAMES);
     expect(Object.keys(dummyRow)).toEqual(SCHEMA_COLUMN_NAMES);
+    expect(emptyRow.campaign30DaysAvgTargetCpa).toBeNull();
+    expect(emptyRow.campaign30DaysAvgTargetCpaGlobal).toBeNull();
+    expect(dummyRow.campaign30DaysAvgTargetCpa).toBe(0.0);
+    expect(dummyRow.campaign30DaysAvgTargetCpaGlobal).toBe(0.0);
     expect(dummyRow.accountName).toBe('!!! SCHEMA DEFINITION (FILTER ME OUT)');
     expect(dummyRow.campaignId).toBe('DUMMY_SCHEMA_ROW');
   });

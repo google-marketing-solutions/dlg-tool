@@ -431,7 +431,8 @@ var DlgAdsBundle = (() => {
     campaign30DaysConversionsValue: "NUMBER",
     campaign30DaysConversions: "NUMBER",
     campaign30DaysSearchRankLostImpressionShare: "NUMBER",
-    campaign30DaysSearchBudgetLostImpressionShare: "NUMBER"
+    campaign30DaysSearchBudgetLostImpressionShare: "NUMBER",
+    campaign30DaysAvgTargetCpa: "NUMBER"
   };
   var STAGED_REC_SCHEMA = {
     mccId: "STRING",
@@ -766,9 +767,20 @@ var DlgAdsBundle = (() => {
       metrics.conversions_value,
       metrics.conversions,
       metrics.search_rank_lost_impression_share,
-      metrics.search_budget_lost_impression_share
+      metrics.search_budget_lost_impression_share,
+      metrics.average_target_cpa_micros
     FROM campaign
     WHERE campaign.resource_name IN (${formatInClause(campaignResourceNames, "buildCampaignMetrics30DaysQuery")})
+      AND segments.date DURING LAST_30_DAYS
+  `.trim();
+  }
+  function buildBiddingStrategyMetrics30DaysQuery(strategyResourceNames) {
+    return `
+    SELECT
+      bidding_strategy.resource_name,
+      metrics.average_target_cpa_micros
+    FROM bidding_strategy
+    WHERE bidding_strategy.resource_name IN (${formatInClause(strategyResourceNames, "buildBiddingStrategyMetrics30DaysQuery")})
       AND segments.date DURING LAST_30_DAYS
   `.trim();
   }
@@ -828,6 +840,10 @@ var DlgAdsBundle = (() => {
     }
     const num = Number(micros);
     return Number.isFinite(num) ? num / 1e6 : null;
+  }
+  function fromPositiveMicros(micros) {
+    const value = fromMicros(micros);
+    return value !== null && value > 0 ? value : null;
   }
   function isCampaignExcludedByEcRemedy(campaign, excludeShoppingAndPmax) {
     if (!excludeShoppingAndPmax) {
@@ -916,7 +932,8 @@ var DlgAdsBundle = (() => {
           campaign30DaysRoas: null,
           campaign30DaysCpa: null,
           campaign30DaysSearchRankLostImpressionShare: null,
-          campaign30DaysSearchBudgetLostImpressionShare: null
+          campaign30DaysSearchBudgetLostImpressionShare: null,
+          campaign30DaysAvgTargetCpa: null
         });
       }
       const enabledBatchNames = batch.filter((name) => campaignMap.has(name));
@@ -936,6 +953,39 @@ var DlgAdsBundle = (() => {
         entry.campaign30DaysCpa = convs > 0 ? cost / convs : null;
         entry.campaign30DaysSearchRankLostImpressionShare = row.metrics.searchRankLostImpressionShare ?? null;
         entry.campaign30DaysSearchBudgetLostImpressionShare = row.metrics.searchBudgetLostImpressionShare ?? null;
+        if (!entry.campaignIsPortfolioBiddingStrategy) {
+          entry.campaign30DaysAvgTargetCpa = fromPositiveMicros(row.metrics.averageTargetCpaMicros);
+        }
+      }
+      const localPortfolioMap = /* @__PURE__ */ new Map();
+      for (const name of enabledBatchNames) {
+        const entry = campaignMap.get(name);
+        if (entry?.campaignIsPortfolioBiddingStrategy && entry.isLocallyOwnedPortfolio && entry.portfolioStrategyResourceName !== "N/A") {
+          localPortfolioMap.set(name, entry.portfolioStrategyResourceName);
+        }
+      }
+      const strategyNames = Array.from(new Set(localPortfolioMap.values()));
+      if (strategyNames.length > 0) {
+        const strategyAvgCpa = /* @__PURE__ */ new Map();
+        try {
+          for (const stratBatch of chunkArray(strategyNames)) {
+            for (const row of executeGaqlSearch(buildBiddingStrategyMetrics30DaysQuery(stratBatch))) {
+              const rn = row.biddingStrategy?.resourceName;
+              if (rn) {
+                strategyAvgCpa.set(rn, fromPositiveMicros(row.metrics?.averageTargetCpaMicros));
+              }
+            }
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          Logger.log(`Warning: portfolio avg target CPA query failed: ${msg}`);
+        }
+        for (const [campRn, stratRn] of localPortfolioMap.entries()) {
+          const entry = campaignMap.get(campRn);
+          if (entry && strategyAvgCpa.has(stratRn)) {
+            entry.campaign30DaysAvgTargetCpa = strategyAvgCpa.get(stratRn) ?? null;
+          }
+        }
       }
       for (const row of executeGaqlSearch(buildCampaignCostQuery(enabledBatchNames, "DURING YESTERDAY"))) {
         const entry = campaignMap.get(row.campaign?.resourceName ?? "");
@@ -1151,7 +1201,8 @@ var DlgAdsBundle = (() => {
             campaign30DaysConversionsValue: campaign.campaign30DaysConversionsValue,
             campaign30DaysConversions: campaign.campaign30DaysConversions,
             campaign30DaysSearchRankLostImpressionShare: campaign.campaign30DaysSearchRankLostImpressionShare,
-            campaign30DaysSearchBudgetLostImpressionShare: campaign.campaign30DaysSearchBudgetLostImpressionShare
+            campaign30DaysSearchBudgetLostImpressionShare: campaign.campaign30DaysSearchBudgetLostImpressionShare,
+            campaign30DaysAvgTargetCpa: campaign.campaign30DaysAvgTargetCpa
           });
         }
         const typeDetails = extractTypeSpecificStagingDetails(

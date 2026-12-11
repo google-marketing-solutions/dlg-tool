@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
- * @fileoverview Single source of truth for the 82-column `Data` sheet schema (`REPORT_SCHEMA_TEMPLATE`).
+ * @fileoverview Single source of truth for the 84-column `Data` sheet schema (`REPORT_SCHEMA_TEMPLATE`).
  * Specifies the exact column order, default values, Google Sheets number/text format strings,
  * and the schema dummy row (`createDummyFormattingRow`) that is always written as `Data` Row 2.
  * Bundled only into `dist/sheet/Code.gs` (which builds and formats the final `Data` tab).
@@ -22,7 +22,7 @@
 import type {ReportColumnKey, ReportRow, SchemaFieldSpec} from './types';
 
 /**
- * Authoritative V2 schema definition matching the 82 columns in the Master Template Sheet's `Data` tab.
+ * Authoritative V2 schema definition matching the 84 columns in the Master Template Sheet's `Data` tab.
  * Column order is guaranteed by `Object.keys(REPORT_SCHEMA_TEMPLATE)`.
  *
  * APPEND-ONLY: add new columns at the END only. Never insert, reorder, or rename existing columns,
@@ -284,10 +284,20 @@ export const REPORT_SCHEMA_TEMPLATE: Record<ReportColumnKey, SchemaFieldSpec> = 
     format: '#,##0.00',
     dummyValueForFormatting: 0.0,
   },
+  campaign30DaysAvgTargetCpa: {
+    defaultValue: null,
+    format: '#,##0.00',
+    dummyValueForFormatting: 0.0,
+  },
+  campaign30DaysAvgTargetCpaGlobal: {
+    defaultValue: null,
+    format: '#,##0.00',
+    dummyValueForFormatting: 0.0,
+  },
 };
 
 /**
- * Ordered list of all 82 column names written to Row 1 of the `Data` tab.
+ * Ordered list of all 84 column names written to Row 1 of the `Data` tab.
  */
 export const SCHEMA_COLUMN_NAMES = Object.keys(REPORT_SCHEMA_TEMPLATE) as ReportColumnKey[];
 

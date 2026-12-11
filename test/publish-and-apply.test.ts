@@ -316,3 +316,25 @@ describe('Publisher: outdated Google Ads Script copies', () => {
     );
   });
 });
+
+describe('Demo data publish with 84-column schema', () => {
+  it('publishes 84 columns with populated campaign30DaysAvgTargetCpa on USD and PORTFOLIO rows and null on SHARED_BUDGET', () => {
+    const {ss, dataRows} = seed();
+    const dataSheet = ss.getSheetByName('Data')!;
+    expect(dataSheet.getLastColumn()).toBe(84);
+    expect(dataSheet.getRange(1, 83).getValue()).toBe('campaign30DaysAvgTargetCpa');
+    expect(dataSheet.getRange(1, 84).getValue()).toBe('campaign30DaysAvgTargetCpaGlobal');
+
+    const rows = dataRows();
+    const usdBrand = rows.find((r) => r.campaignId === '11001' && r.recommendationType === 'RAISE_TARGET_CPA')!;
+    expect(usdBrand.campaign30DaysAvgTargetCpa).toBe(18.0);
+    expect(usdBrand.campaign30DaysAvgTargetCpaGlobal).toBe(18.0);
+
+    const localPortfolio = rows.find((r) => r.recommendationScope === 'PORTFOLIO' && r.recommendationType === 'RAISE_TARGET_CPA')!;
+    expect(localPortfolio.campaign30DaysAvgTargetCpa).toBe(23.5);
+
+    const sharedBudget = rows.find((r) => r.recommendationScope === 'SHARED_BUDGET')!;
+    expect(sharedBudget.campaign30DaysAvgTargetCpa).toBeNull();
+    expect(sharedBudget.campaign30DaysAvgTargetCpaGlobal).toBeNull();
+  });
+});

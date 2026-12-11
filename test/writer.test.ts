@@ -158,6 +158,7 @@ describe('Bulk Sheet Writer, Grid Expansion, Single-RPC Formatting & Dummy Row',
             campaign30DaysConversions: 200,
             campaign30DaysSearchRankLostImpressionShare: 0.1,
             campaign30DaysSearchBudgetLostImpressionShare: 0.2,
+            campaign30DaysAvgTargetCpa: 14.25,
           },
         ],
         recommendations: [
@@ -197,6 +198,7 @@ describe('Bulk Sheet Writer, Grid Expansion, Single-RPC Formatting & Dummy Row',
     expect(readBack.accounts.length).toBe(1);
     expect(readBack.budgets.length).toBe(1);
     expect(readBack.campaigns.length).toBe(1);
+    expect(readBack.campaigns[0].campaign30DaysAvgTargetCpa).toBe(14.25);
     expect(readBack.recommendations.length).toBe(1);
 
     // Clear all 4 per-MCC staging sheets -> each shrinks to 1 header row
@@ -270,6 +272,7 @@ describe('Bulk Sheet Writer, Grid Expansion, Single-RPC Formatting & Dummy Row',
             campaign30DaysConversions: 30,
             campaign30DaysSearchRankLostImpressionShare: 0.15,
             campaign30DaysSearchBudgetLostImpressionShare: null,
+            campaign30DaysAvgTargetCpa: null,
           },
         ],
         recommendations: [],
@@ -497,10 +500,15 @@ describe('regression: Data & staging readers match columns by header name only',
       moveBudgetSourceTargetCpa: 15,
       moveBudgetSourceTargetRoas: 3.5,
     };
-    // Legacy layout: the 81-column schema (before moveBudgetAmountGlobal existed) with 8 retired
-    // columns inserted before the derived-weekly block, pushing the trailing moveBudget* block to
-    // columns 81-89.
-    const legacySchema = SCHEMA_COLUMN_NAMES.filter((k) => k !== 'moveBudgetAmountGlobal');
+    // Legacy layout: the 81-column schema (before moveBudgetAmountGlobal and Cols 83-84 existed)
+    // with 8 retired columns inserted before the derived-weekly block, pushing the trailing
+    // moveBudget* block to columns 81-89.
+    const legacySchema = SCHEMA_COLUMN_NAMES.filter(
+      (k) =>
+        k !== 'moveBudgetAmountGlobal' &&
+        k !== 'campaign30DaysAvgTargetCpa' &&
+        k !== 'campaign30DaysAvgTargetCpaGlobal'
+    );
     const legacyMoveBudgetKeys = MOVE_BUDGET_KEYS.filter((k) => k !== 'moveBudgetAmountGlobal');
     const insertAt = legacySchema.indexOf('campaignPercentageOfBudgetUsedYesterday');
     const header: string[] = [
@@ -531,6 +539,8 @@ describe('regression: Data & staging readers match columns by header name only',
     }
     // Columns absent from the legacy layout fall back to the schema default.
     expect(row.moveBudgetAmountGlobal).toBeNull();
+    expect(row.campaign30DaysAvgTargetCpa).toBeNull();
+    expect(row.campaign30DaysAvgTargetCpaGlobal).toBeNull();
     expect(row.moveBudgetSourceCampaigns).not.toBe('1750');
     expect(row.moveBudgetSourceBudgetName).not.toBe('2100');
     expect(row.weeklyCostIncrease).toBe(1750);

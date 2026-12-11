@@ -22,7 +22,7 @@ For how the data is collected and published, see [architecture.md](architecture.
 
 * **Each row is one recommendation for one entity**: a campaign, a portfolio bid strategy, or a shared budget. The `recommendationScope` column says which.
 * **Row 1** holds the column names, and **row 2** is always the [schema dummy row](#10-the-schema-dummy-row). Real data starts in row 3.
-* **The columns never move.** Data Studio reads Google Sheets columns by position, so new columns are only ever added at the end. The current layout has 82 columns.
+* **The columns never move.** Data Studio reads Google Sheets columns by position, so new columns are only ever added at the end. The current layout has 84 columns.
 * **Values describe the day the data was collected.** Each MCC's rows are replaced when its daily run finishes; until then they keep the previous day's values, marked stale (see [Freshness and status](#8-freshness-and-status)).
 * **Empty cells mean "not available" or "doesn't apply"**, never zero. For example, a target CPA column is empty on a budget recommendation, and a CPA is empty when there were no conversions. Text columns show `N/A` instead of being empty.
 
@@ -91,6 +91,7 @@ When several campaigns share a portfolio bid strategy or a shared budget, Google
 | Search lost impression share (rank and budget) | Averaged across member campaigns, weighted by 30-day cost |
 | `campaignBudgetAmount` | `PORTFOLIO`: the sum of the member campaigns' distinct budgets. `SHARED_BUDGET`: the shared budget's amount |
 | Recommendation budgets, targets, and forecasts | **Kept once**, not summed, because Google Ads already reports them for the whole portfolio or budget |
+| `campaign30DaysAvgTargetCpa` | `PORTFOLIO`: kept from the locally-owned portfolio bid strategy (empty for manager-owned cross-account portfolios). `SHARED_BUDGET`: left empty, since member campaigns can have different targets |
 | Calculated columns | Recalculated from the merged values |
 | Account, recommendation ID, and the other columns | Taken from one member campaign |
 
@@ -127,7 +128,7 @@ The setting is applied while the data is collected. Rows kept from an earlier da
 
 ## 7. Currencies
 
-**Every money column is in the account's own currency** (`currencyCode`), except the six `…Global` columns, which are converted to the **Target Currency** chosen on the `Config` tab (`currencyCodeGlobal`):
+**Every money column is in the account's own currency** (`currencyCode`), except the seven `…Global` columns, which are converted to the **Target Currency** chosen on the `Config` tab (`currencyCodeGlobal`):
 
 | Converted column | Converted from |
 |---|---|
@@ -137,6 +138,7 @@ The setting is applied while the data is collected. Rows kept from an earlier da
 | `recommendationPotentialConversionsValueGlobal` | `recommendationPotentialConversionsValue` |
 | `weeklyCostIncreaseGlobal` | `weeklyCostIncrease` |
 | `moveBudgetAmountGlobal` | `moveBudgetAmount` |
+| `campaign30DaysAvgTargetCpaGlobal` | `campaign30DaysAvgTargetCpa` |
 
 * **Only add up `…Global` columns across accounts in different currencies.** Summing a column in the account's currency (for example `campaign30DaysCost`) over accounts with different currencies gives a meaningless total.
 * **Rates are fixed for the day.** The first publish of the day looks up each rate with `GOOGLEFINANCE` and reuses it for the rest of the day.
@@ -305,4 +307,13 @@ These columns are only filled on `MOVE_UNUSED_BUDGET` rows.
 | 79 | `moveBudgetSourceBudgetAmount` | Number | Account | The source budget's current amount |
 | 80 | `moveBudgetSourceTargetCpa` | Number | Account | The target CPA of the source campaigns, when they all have the same one. Empty otherwise |
 | 81 | `moveBudgetSourceTargetRoas` | Number | — | The target ROAS of the source campaigns as a ratio, when they all have the same one. Empty otherwise |
-| 82 | `moveBudgetAmountGlobal` | Number | Target | Column 73, converted. Added after the other columns, so it's the last column in the tab |
+| 82 | `moveBudgetAmountGlobal` | Number | Target | Column 73, converted |
+
+### Historical target CPA (columns 83–84)
+
+Appended at the end of `Data` to preserve Data Studio positional column bindings.
+
+| # | Column | Type | Currency | Description |
+|:-:|---|---|---|---|
+| 83 | `campaign30DaysAvgTargetCpa` | Number | Account | Average target CPA over the last 30 days for standard campaigns and locally-owned portfolios; empty for non-Target-CPA campaigns, manager-owned cross-account portfolios, and `SHARED_BUDGET` consolidated rows |
+| 84 | `campaign30DaysAvgTargetCpaGlobal` | Number | Target | Column 83, converted to Target Currency |

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Added
+
+* **30-day average target CPA (`campaign30DaysAvgTargetCpa`, `campaign30DaysAvgTargetCpaGlobal`).** Appends columns 83 (account currency) and 84 (converted Target Currency) at the end of `Data`, preserving Data Studio positional bindings while keeping stale FX republishes idempotent. Supports standard campaigns and locally-owned portfolio bid strategies via a batched `bidding_strategy` query, and leaves non-Target-CPA campaigns, manager-owned cross-account portfolios, and `SHARED_BUDGET` consolidated rows blank (`null`). Existing MCC deployments must re-copy the Google Ads script from the Sheet menu to populate this column.
+
+---
+
 ## [2.0.0] - 2026-11-20
 
 Version 2 is a rebuild. Instead of a single Google Ads Script that creates its own Google Sheet, you now copy a template Google Sheet that holds all the settings, combines data from several MCCs, and creates your Data Studio dashboard.

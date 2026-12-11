@@ -245,6 +245,7 @@ export function buildSyntheticDemoBatch(dateStr: string): StagingBatch {
       campaign30DaysConversions: 810,
       campaign30DaysSearchRankLostImpressionShare: 0.08,
       campaign30DaysSearchBudgetLostImpressionShare: 0.34,
+      campaign30DaysAvgTargetCpa: 18.0,
     },
     // 2. US Non-Feed PMax (FORECASTING_CAMPAIGN_BUDGET)
     {
@@ -275,6 +276,7 @@ export function buildSyntheticDemoBatch(dateStr: string): StagingBatch {
       campaign30DaysConversions: 1420,
       campaign30DaysSearchRankLostImpressionShare: null,
       campaign30DaysSearchBudgetLostImpressionShare: null,
+      campaign30DaysAvgTargetCpa: null,
     },
     // 3. US Non-Brand Search (MOVE_UNUSED_BUDGET)
     {
@@ -305,6 +307,7 @@ export function buildSyntheticDemoBatch(dateStr: string): StagingBatch {
       campaign30DaysConversions: 465,
       campaign30DaysSearchRankLostImpressionShare: 0.14,
       campaign30DaysSearchBudgetLostImpressionShare: 0.41,
+      campaign30DaysAvgTargetCpa: 25.5,
     },
     // 4a & 4b. EMEA Shared Budget across 2 campaigns (MARGINAL_ROI_CAMPAIGN_BUDGET -> SHARED_BUDGET scope)
     {
@@ -335,6 +338,7 @@ export function buildSyntheticDemoBatch(dateStr: string): StagingBatch {
       campaign30DaysConversions: 750,
       campaign30DaysSearchRankLostImpressionShare: 0.11,
       campaign30DaysSearchBudgetLostImpressionShare: 0.29,
+      campaign30DaysAvgTargetCpa: 21.5,
     },
     {
       mccId: SYNTHETIC_MCC_ID,
@@ -364,6 +368,7 @@ export function buildSyntheticDemoBatch(dateStr: string): StagingBatch {
       campaign30DaysConversions: 445,
       campaign30DaysSearchRankLostImpressionShare: 0.13,
       campaign30DaysSearchBudgetLostImpressionShare: 0.27,
+      campaign30DaysAvgTargetCpa: 23.5,
     },
     // 5. EMEA Standard Shopping (LOWER_TARGET_ROAS -> tests Exclude Shopping toggle)
     {
@@ -394,6 +399,7 @@ export function buildSyntheticDemoBatch(dateStr: string): StagingBatch {
       campaign30DaysConversions: 920,
       campaign30DaysSearchRankLostImpressionShare: 0.22,
       campaign30DaysSearchBudgetLostImpressionShare: 0.09,
+      campaign30DaysAvgTargetCpa: null,
     },
     // 6a & 6b. UK Locally-Owned Portfolio across 2 campaigns (RAISE_TARGET_CPA -> PORTFOLIO scope)
     {
@@ -424,6 +430,7 @@ export function buildSyntheticDemoBatch(dateStr: string): StagingBatch {
       campaign30DaysConversions: 410,
       campaign30DaysSearchRankLostImpressionShare: 0.19,
       campaign30DaysSearchBudgetLostImpressionShare: 0.05,
+      campaign30DaysAvgTargetCpa: 23.5,
     },
     {
       mccId: SYNTHETIC_MCC_ID,
@@ -453,6 +460,7 @@ export function buildSyntheticDemoBatch(dateStr: string): StagingBatch {
       campaign30DaysConversions: 320,
       campaign30DaysSearchRankLostImpressionShare: 0.21,
       campaign30DaysSearchBudgetLostImpressionShare: 0.04,
+      campaign30DaysAvgTargetCpa: 23.5,
     },
     // 7. UK Manager-Owned MCC Portfolio (LOWER_TARGET_ROAS -> PORTFOLIO scope)
     {
@@ -483,6 +491,7 @@ export function buildSyntheticDemoBatch(dateStr: string): StagingBatch {
       campaign30DaysConversions: 580,
       campaign30DaysSearchRankLostImpressionShare: null,
       campaign30DaysSearchBudgetLostImpressionShare: null,
+      campaign30DaysAvgTargetCpa: null,
     },
   ];
 
@@ -913,6 +922,7 @@ export function buildSyntheticSecondMccDemoBatch(dateStr: string): StagingBatch 
       campaign30DaysConversions: 1280,
       campaign30DaysSearchRankLostImpressionShare: 0.06,
       campaign30DaysSearchBudgetLostImpressionShare: 0.31,
+      campaign30DaysAvgTargetCpa: null,
     },
     {
       mccId: SYNTHETIC_SECOND_MCC_ID,
@@ -942,6 +952,7 @@ export function buildSyntheticSecondMccDemoBatch(dateStr: string): StagingBatch 
       campaign30DaysConversions: 1640,
       campaign30DaysSearchRankLostImpressionShare: null,
       campaign30DaysSearchBudgetLostImpressionShare: null,
+      campaign30DaysAvgTargetCpa: null,
     },
     {
       mccId: SYNTHETIC_SECOND_MCC_ID,
@@ -971,6 +982,7 @@ export function buildSyntheticSecondMccDemoBatch(dateStr: string): StagingBatch 
       campaign30DaysConversions: 690,
       campaign30DaysSearchRankLostImpressionShare: 0.17,
       campaign30DaysSearchBudgetLostImpressionShare: 0.07,
+      campaign30DaysAvgTargetCpa: null,
     },
   ];
 
